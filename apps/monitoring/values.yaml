@@ -1,0 +1,64 @@
+# Sized for 16 GB nodes (docs/00-plan.md, memory budget).
+fullnameOverride: kps
+
+alertmanager:
+  enabled: false
+
+prometheus:
+  prometheusSpec:
+    retention: 7d
+    retentionSize: 18GB
+    resources:
+      requests: { cpu: 250m, memory: 1Gi }
+      limits: { memory: 2Gi }
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: local-path
+          accessModes: [ReadWriteOnce]
+          resources:
+            requests:
+              storage: 20Gi
+    # Pick up PodMonitors/ServiceMonitors from every namespace, not only
+    # those labelled for this Helm release.
+    podMonitorSelectorNilUsesHelmValues: false
+    serviceMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+
+grafana:
+  admin:
+    # SealedSecret in clusters/homelab/secrets/ (docs/runbooks/bootstrap.md).
+    existingSecret: grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 256Mi }
+  # Dashboards are code: ConfigMaps labelled grafana_dashboard=1.
+  sidecar:
+    dashboards:
+      enabled: true
+      searchNamespace: ALL
+
+# k3s runs the control plane in one process. The scheduler, controller-manager
+# and kube-proxy metrics bind to localhost, so their default scrape targets
+# would always be down.
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeProxy:
+  enabled: false
+
+# etcd metrics are exposed by k3s (`etcd-expose-metrics: true`, see
+# ansible/roles/k3s) on every server node. Keep this list in sync with the
+# k3s_servers inventory group: quorum drills are read from these metrics.
+kubeEtcd:
+  enabled: true
+  endpoints:
+    - 192.168.1.100   # nuc
+    - 192.168.1.101   # gmktec-g3
+    - 192.168.1.102   # gmktec-g10
+  service:
+    port: 2381
+    targetPort: 2381

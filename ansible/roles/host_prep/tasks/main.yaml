@@ -1,0 +1,111 @@
+# `make wake` sends the magic packet to the inventory MAC; a wrong or missing
+# one fails here, with the value to put in hosts.yaml.
+- name: Check inventory MAC
+  ansible.builtin.assert:
+    that: (mac | default('') | lower) == ansible_facts[lan_iface].macaddress
+    fail_msg: >-
+      Set mac: {{ ansible_facts[lan_iface].macaddress }} for
+      {{ inventory_hostname }} in inventory/hosts.yaml
+    quiet: true
+
+- name: Set hostname
+  ansible.builtin.hostname:
+    name: "{{ inventory_hostname }}"
+
+- name: Resolve own hostname
+  ansible.builtin.lineinfile:
+    path: /etc/hosts
+    regexp: '^127\.0\.1\.1\s'
+    line: "127.0.1.1 {{ inventory_hostname }}"
+
+- name: Disable swap now
+  ansible.builtin.command: swapoff -a
+  when: ansible_facts.swaptotal_mb > 0
+  changed_when: true
+
+- name: Disable swap at boot
+  ansible.builtin.replace:
+    path: /etc/fstab
+    regexp: '^([^#\s]+\s+\S+\s+swap\s.*)$'
+    replace: '# \1'
+
+- name: Kernel settings for stateful workloads
+  ansible.posix.sysctl:
+    name: "{{ item.key }}"
+    value: "{{ item.value }}"
+    sysctl_file: /etc/sysctl.d/90-stateful.conf
+    reload: true
+  loop: "{{ host_prep_sysctls | dict2items }}"
+
+# Cassandra orders writes by timestamp; an unsynchronised clock is a data bug.
+- name: Read clock sync state
+  ansible.builtin.command: timedatectl show --property=NTPSynchronized --value
+  register: host_prep_ntp
+  changed_when: false
+  # A freshly booted host needs a moment for its first sync.
+  until: host_prep_ntp.stdout == 'yes'
+  retries: 12
+  delay: 5
+  failed_when: false
+
+- name: Require a synchronised clock
+  ansible.builtin.assert:
+    that: host_prep_ntp.stdout == 'yes'
+    fail_msg: "System clock is not NTP-synchronised on {{ inventory_hostname }}"
+
+# Two nodes rebooting together loses etcd quorum. Reboots are done by hand,
+# one node at a time.
+- name: Never reboot automatically after unattended upgrades
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/52unattended-upgrades-no-reboot
+    content: |
+      Unattended-Upgrade::Automatic-Reboot "false";
+    mode: "0644"
+
+# Netplan writes WakeOnLan=off for any NIC that does not ask for it, so a
+# powered-off node ignores the magic packet. This file applies from the next
+# boot; ethtool sets it now, without restarting the network.
+- name: Keep Wake-on-LAN enabled at boot
+  ansible.builtin.copy:
+    dest: /etc/netplan/90-wakeonlan.yaml
+    content: |
+      network:
+        version: 2
+        ethernets:
+          {{ lan_iface }}:
+            wakeonlan: true
+    mode: "0600"
+
+- name: Read Wake-on-LAN state
+  ansible.builtin.command: ethtool {{ lan_iface }}
+  register: host_prep_ethtool
+  changed_when: false
+
+- name: Enable Wake-on-LAN now
+  ansible.builtin.command: ethtool -s {{ lan_iface }} wol g
+  # "Supports Wake-on: pumbg" does not match; only the active setting does.
+  when: "'Wake-on: g' not in host_prep_ethtool.stdout"
+  changed_when: true
+
+- name: Allow traffic from LAN, pod and service networks
+  community.general.ufw:
+    rule: allow
+    from_ip: "{{ item }}"
+  loop:
+    - "{{ lan_cidr }}"
+    - "{{ cluster_cidr }}"
+    - "{{ service_cidr }}"
+
+# With LAB_VIA_TAILNET Ansible connects over Tailscale, so this rule must
+# exist before ufw is enabled.
+- name: Allow everything arriving over the tailnet
+  community.general.ufw:
+    rule: allow
+    direction: in
+    interface: tailscale0
+
+- name: Enable firewall, deny other inbound traffic
+  community.general.ufw:
+    state: enabled
+    policy: deny
+    direction: incoming

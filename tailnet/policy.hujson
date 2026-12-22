@@ -1,0 +1,27 @@
+// The whole tailnet policy, applied by .github/workflows/tailnet.yaml on
+// merge to main. It REPLACES the policy in the admin console: anything not
+// here is removed (docs/runbooks/bootstrap.md, step 1).
+{
+	"tagOwners": {
+		// k3s nodes; set by `tailscale up` in ansible/roles/tailscale.
+		"tag:lab-node": ["autogroup:admin"],
+		// Tailscale Kubernetes operator and the proxies it creates
+		// (ArgoCD and Grafana ingresses).
+		"tag:k8s-operator": ["autogroup:admin"],
+		"tag:k8s":          ["tag:k8s-operator"],
+	},
+
+	"grants": [
+		// Your devices reach each other, as before a policy existed.
+		{"src": ["autogroup:member"], "dst": ["autogroup:self"], "ip": ["*"]},
+		// Your devices reach the lab: SSH, the API server, the ingresses.
+		{"src": ["autogroup:member"], "dst": ["tag:lab-node", "tag:k8s"], "ip": ["*"]},
+		// Nothing from the lab initiates traffic over the tailnet: nodes talk
+		// over the LAN (docs/00-plan.md, decision 1).
+	],
+
+	"tests": [
+		{"src": "tag:k8s", "deny": ["tag:lab-node:22", "tag:lab-node:6443"]},
+		{"src": "tag:lab-node", "deny": ["tag:k8s:443", "tag:lab-node:22"]},
+	],
+}

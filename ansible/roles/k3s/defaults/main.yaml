@@ -1,0 +1,5 @@
+k3s_first_server: "{{ groups['k3s_servers'][0] }}"
+k3s_role: "{{ 'server' if inventory_hostname in groups['k3s_servers'] else 'agent' }}"
+# Switching a node between agent and server wipes its k3s state. Only done
+# on purpose, with -e k3s_allow_role_change=true.
+k3s_allow_role_change: false

@@ -1,0 +1,58 @@
+- name: Install apt helper for deb822 sources
+  ansible.builtin.apt:
+    name: python3-debian
+    cache_valid_time: 3600
+
+- name: Add Tailscale apt repository
+  ansible.builtin.deb822_repository:
+    name: tailscale
+    uris: https://pkgs.tailscale.com/stable/ubuntu
+    suites: "{{ ansible_facts.distribution_release }}"
+    components: main
+    signed_by: "https://pkgs.tailscale.com/stable/ubuntu/{{ ansible_facts.distribution_release }}.noarmor.gpg"
+
+# Pinned like k3s. The repo is not in unattended-upgrades' origins, so the
+# version only moves with this variable.
+- name: Install Tailscale {{ tailscale_version }}
+  ansible.builtin.apt:
+    name: "tailscale={{ tailscale_version }}"
+    update_cache: true
+    allow_downgrade: true
+
+- name: Read Tailscale login state
+  ansible.builtin.command: tailscale status --json --peers=false
+  register: tailscale_state
+  changed_when: false
+  failed_when: false
+
+- name: Join the tailnet
+  when: (tailscale_state.stdout | default('{}', true) | from_json).BackendState | default('') != 'Running'
+  block:
+    - name: Require an auth key
+      ansible.builtin.assert:
+        that: lookup('env', 'TS_AUTHKEY') | length > 0
+        fail_msg: >-
+          {{ inventory_hostname }} is not on the tailnet. Create an auth key
+          tagged {{ tailscale_tags | join(',') }} and re-run with TS_AUTHKEY set
+          (docs/runbooks/bootstrap.md, step 3).
+        quiet: true
+
+    # Through a file, so the key never shows in the process list.
+    - name: Stage auth key
+      ansible.builtin.copy:
+        dest: /run/tailscale-authkey
+        content: "{{ lookup('env', 'TS_AUTHKEY') }}"
+        mode: "0600"
+      no_log: true
+
+    - name: Log in
+      ansible.builtin.command: >-
+        tailscale up --auth-key=file:/run/tailscale-authkey
+        --hostname={{ inventory_hostname }}
+        --advertise-tags={{ tailscale_tags | join(',') }}
+      changed_when: true
+  always:
+    - name: Remove auth key
+      ansible.builtin.file:
+        path: /run/tailscale-authkey
+        state: absent

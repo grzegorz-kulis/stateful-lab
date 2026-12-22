@@ -1,0 +1,25 @@
+# Managed by Ansible (ansible/roles/k3s). Contains the join token: mode 0600.
+node-ip: {{ node_ip }}
+flannel-iface: {{ lan_iface }}
+{% if k3s_role == 'server' %}
+{% if inventory_hostname == k3s_first_server %}
+cluster-init: true
+{% else %}
+server: https://{{ hostvars[k3s_first_server].node_ip }}:6443
+token: {{ k3s_token }}
+{% endif %}
+tls-san:
+{% for san in k3s_tls_sans %}
+  - {{ san }}
+{% endfor %}
+cluster-cidr: {{ cluster_cidr }}
+service-cidr: {{ service_cidr }}
+disable:
+  - traefik
+  - servicelb
+write-kubeconfig-mode: "0600"
+etcd-expose-metrics: true
+{% else %}
+server: https://{{ hostvars[k3s_first_server].node_ip }}:6443
+token: {{ k3s_token }}
+{% endif %}

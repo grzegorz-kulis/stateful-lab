@@ -1,0 +1,18 @@
+# Generated
+.render/
+apps/*/charts/
+ansible/.collections/
+ansible/.ansible/
+services/*/coverage.out
+
+# Never commit: sealed-secrets key backups, kubeconfigs, raw secrets
+*sealing-key*
+*.kubeconfig
+*.key
+*.pem
+
+# Editors / OS
+.idea/
+.zed/
+.vscode/
+.DS_Store

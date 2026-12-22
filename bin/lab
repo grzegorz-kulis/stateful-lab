@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Power the lab on and off from anywhere: lab up|down [nuc|g3|g10].
+# Without a host it acts on all three; `down` then asks first.
+set -euo pipefail
+
+usage() { echo "usage: lab up|down [nuc|g3|g10]" >&2; exit 2; }
+
+[[ $# -ge 1 && $# -le 2 ]] || usage
+case $1 in
+  up) target=wake ;;
+  down) target=shutdown ;;
+  *) usage ;;
+esac
+
+host=${2:-}
+case $host in
+  g3 | g10) host=gmktec-$host ;;
+esac
+
+if [[ $target == shutdown && -z $host ]]; then
+  read -r -p "Shut down all 3 nodes? [y/N] " answer
+  [[ $answer == [yY] ]] || exit 1
+fi
+
+cd "$(dirname "$(realpath "$0")")/.."
+exec mise exec -- make --no-print-directory "$target" HOST="$host"

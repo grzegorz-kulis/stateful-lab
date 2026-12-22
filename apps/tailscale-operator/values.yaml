@@ -1,0 +1,15 @@
+# OAuth credentials come from the SealedSecret `operator-oauth`
+# in clusters/homelab/secrets/ (see docs/runbooks/bootstrap.md).
+oauth: {}
+operatorConfig:
+  hostname: k8s-operator
+  defaultTags:
+    - tag:k8s-operator
+proxyConfig:
+  defaultTags: tag:k8s
+ingressClass:
+  enabled: true
+# kubectl reaches the API server directly over the tailnet (k3s tls-san);
+# no API server proxy.
+apiServerProxyConfig:
+  mode: "false"

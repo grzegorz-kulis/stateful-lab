@@ -1,0 +1,49 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kafka-probe
+spec:
+  replicas: 1
+  # One probe per run ID; a rolling update would briefly run two producers,
+  # which is harmless but makes the drill graphs harder to read.
+  strategy:
+    type: Recreate
+  template:
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: kafka-probe
+          image: ghcr.io/grzegorz-kulis/kafka-probe:0.1.0
+          env:
+            # Bootstrap service of the Strimzi cluster `lab` (Kafka phase).
+            - name: PROBE_BROKERS
+              value: lab-kafka-bootstrap.kafka.svc:9092
+            - name: PROBE_TOPIC
+              value: kafka-probe
+            - name: PROBE_INTERVAL
+              value: 200ms
+          ports:
+            - name: http
+              containerPort: 8080
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              memory: 96Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]

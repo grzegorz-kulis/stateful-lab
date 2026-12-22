@@ -1,0 +1,107 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    "helpers:pinGitHubActionDigests",
+    ":semanticCommits"
+  ],
+  "timezone": "Europe/Warsaw",
+  "schedule": [
+    "before 9am on saturday"
+  ],
+  "dependencyDashboard": true,
+  "kustomize": {
+    "enabled": true
+  },
+  "postUpdateOptions": [
+    "gomodTidy"
+  ],
+  "packageRules": [
+    {
+      "description": "Platform charts and k3s: one PR each, never automerged. Read the release notes, upgrade deliberately.",
+      "matchManagers": [
+        "kustomize",
+        "custom.regex"
+      ],
+      "automerge": false,
+      "labels": [
+        "platform-upgrade"
+      ]
+    },
+    {
+      "description": "Dev tooling and Go deps: grouped, low risk, CI is the gate.",
+      "matchManagers": [
+        "mise",
+        "gomod",
+        "github-actions"
+      ],
+      "groupName": "tooling and libraries",
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "digest"
+      ]
+    },
+    {
+      "description": "k3s minor upgrades are their own project (one minor at a time, with a drill).",
+      "matchPackageNames": [
+        "k3s-io/k3s"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "major"
+      ],
+      "dependencyDashboardApproval": true
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "k3s version in Ansible group_vars",
+      "managerFilePatterns": [
+        "/^ansible/inventory/group_vars/all\\.yaml$/"
+      ],
+      "matchStrings": [
+        "k3s_version: (?<currentValue>v\\S+)"
+      ],
+      "depNameTemplate": "k3s-io/k3s",
+      "datasourceTemplate": "github-releases",
+      "versioningTemplate": "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)\\+k3s(?<build>\\d+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "Tailscale on the hosts, in Ansible group_vars",
+      "managerFilePatterns": [
+        "/^ansible/inventory/group_vars/all\\.yaml$/"
+      ],
+      "matchStrings": [
+        "tailscale_version: (?<currentValue>\\S+)"
+      ],
+      "depNameTemplate": "tailscale/tailscale",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "Ansible collections",
+      "managerFilePatterns": [
+        "/^ansible/requirements\\.yaml$/"
+      ],
+      "matchStrings": [
+        "- name: (?<depName>\\S+)\\n\\s+version: (?<currentValue>\\S+)"
+      ],
+      "datasourceTemplate": "galaxy-collection"
+    },
+    {
+      "customType": "regex",
+      "description": "Our own image, released by tag",
+      "managerFilePatterns": [
+        "/^apps/kafka-probe/deployment\\.yaml$/"
+      ],
+      "matchStrings": [
+        "image: (?<depName>ghcr\\.io/\\S+?):(?<currentValue>\\S+)"
+      ],
+      "datasourceTemplate": "docker"
+    }
+  ]
+}

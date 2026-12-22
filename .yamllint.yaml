@@ -1,0 +1,24 @@
+extends: default
+yaml-files:
+  - '*.yaml'
+  - '*.yml'
+  - .yamllint
+  - hosts/autoinstall/user-data
+ignore: |
+  .render/
+  apps/*/charts/
+  ansible/.collections/
+rules:
+  document-start: disable
+  line-length:
+    max: 160
+  truthy:
+    check-keys: false
+  comments:
+    min-spaces-from-content: 1
+    # cloud-init requires the literal `#cloud-config` header.
+    ignore: |
+      hosts/autoinstall/user-data
+  comments-indentation: disable
+  braces:
+    max-spaces-inside: 1

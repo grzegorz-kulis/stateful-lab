@@ -1,0 +1,11 @@
+# kubeseal's defaults (controller name + namespace), so no flags are needed.
+fullnameOverride: sealed-secrets-controller
+# Keep one long-lived key; it is backed up offline (docs/runbooks/bootstrap.md).
+# Rotation is a deliberate operation, not a 30-day surprise.
+keyrenewperiod: "0"
+resources:
+  requests: { cpu: 25m, memory: 64Mi }
+  limits: { memory: 128Mi }
+metrics:
+  serviceMonitor:
+    enabled: false

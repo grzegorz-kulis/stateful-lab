@@ -1,0 +1,5 @@
+# Only on lab hosts: the implicit localhost also reads group_vars/all.
+# Ansible reaches hosts over the LAN: a freshly installed host has no
+# Tailscale yet. Away from home, export LAB_VIA_TAILNET=1 to use the
+# MagicDNS names instead.
+ansible_host: "{{ inventory_hostname if lookup('env', 'LAB_VIA_TAILNET') else node_ip }}"

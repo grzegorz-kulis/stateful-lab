@@ -1,0 +1,136 @@
+- name: Require node_ip to be an address of this host
+  ansible.builtin.assert:
+    that: node_ip in ansible_facts.all_ipv4_addresses
+    fail_msg: "node_ip {{ node_ip }} is not configured on {{ inventory_hostname }} ({{ ansible_facts.all_ipv4_addresses }})"
+
+- name: Look for an installed k3s of the other role
+  ansible.builtin.stat:
+    path: "/etc/systemd/system/{{ 'k3s-agent' if k3s_role == 'server' else 'k3s' }}.service"
+  register: k3s_other_role
+
+- name: Refuse an unplanned role change
+  ansible.builtin.assert:
+    that: not k3s_other_role.stat.exists or k3s_allow_role_change | bool
+    fail_msg: >-
+      {{ inventory_hostname }} already runs k3s as
+      {{ 'agent' if k3s_role == 'server' else 'server' }}. Switching wipes its
+      k3s state: drain and delete the node first (kubectl drain/delete node),
+      then re-run with -e k3s_allow_role_change=true.
+
+- name: Uninstall k3s of the other role
+  ansible.builtin.command: "/usr/local/bin/{{ 'k3s-agent-uninstall.sh' if k3s_role == 'server' else 'k3s-uninstall.sh' }}"
+  when: k3s_other_role.stat.exists
+  changed_when: true
+
+# A reinstalled first server would otherwise start a second, empty cluster
+# with cluster-init. Only checked on a first server without etcd data, so
+# routine re-runs never depend on the other servers being up.
+- name: Look for local etcd data
+  ansible.builtin.stat:
+    path: /var/lib/rancher/k3s/server/db/etcd
+  register: k3s_own_etcd
+  when: inventory_hostname == k3s_first_server
+
+- name: Look for etcd data on the other servers
+  ansible.builtin.stat:
+    path: /var/lib/rancher/k3s/server/db/etcd
+  delegate_to: "{{ item }}"
+  loop: "{{ groups['k3s_servers'] | difference([inventory_hostname]) }}"
+  register: k3s_peer_etcd
+  when:
+    - inventory_hostname == k3s_first_server
+    - not k3s_own_etcd.stat.exists
+
+- name: Refuse to start a second cluster
+  ansible.builtin.assert:
+    that: k3s_peer_etcd.results | default([]) | selectattr('stat', 'defined') | selectattr('stat.exists') | list | length == 0
+    fail_msg: >-
+      {{ inventory_hostname }} has no etcd data but other servers do: the
+      cluster already exists. Join it instead of creating a new one:
+      -e k3s_first_server=<a running server> (docs/runbooks/replace-node.md).
+    quiet: true
+  when: inventory_hostname == k3s_first_server
+
+- name: Read join token from the first server
+  ansible.builtin.slurp:
+    src: /var/lib/rancher/k3s/server/token
+  delegate_to: "{{ k3s_first_server }}"
+  register: k3s_token_file
+  when: inventory_hostname != k3s_first_server
+  no_log: true
+
+- name: Remember join token
+  ansible.builtin.set_fact:
+    k3s_token: "{{ k3s_token_file.content | b64decode | trim }}"
+  when: inventory_hostname != k3s_first_server
+  no_log: true
+
+- name: Read Tailscale identity
+  ansible.builtin.command: tailscale status --json --peers=false
+  register: k3s_tailscale
+  changed_when: false
+  when: k3s_role == 'server'
+
+- name: API server names valid for kubectl over the tailnet
+  ansible.builtin.set_fact:
+    k3s_tls_sans: >-
+      {{ [(k3s_tailscale.stdout | from_json).Self.DNSName | regex_replace('\.$', '')]
+         + (k3s_tailscale.stdout | from_json).Self.TailscaleIPs | select('search', '^100\.') | list }}
+  when: k3s_role == 'server'
+
+- name: Create k3s config directory
+  ansible.builtin.file:
+    path: /etc/rancher/k3s
+    state: directory
+    mode: "0755"
+
+- name: Write k3s config
+  ansible.builtin.template:
+    src: config.yaml.j2
+    dest: /etc/rancher/k3s/config.yaml
+    mode: "0600"
+  notify: Restart k3s
+  no_log: true
+
+- name: Read installed k3s version
+  ansible.builtin.command: k3s --version
+  register: k3s_installed
+  changed_when: false
+  failed_when: false
+
+- name: Install or upgrade k3s
+  when: k3s_version not in k3s_installed.stdout | default('')
+  block:
+    # The install script is fetched from the pinned release tag, not get.k3s.io.
+    - name: Download install script for {{ k3s_version }}
+      ansible.builtin.get_url:
+        url: "https://raw.githubusercontent.com/k3s-io/k3s/{{ k3s_version }}/install.sh"
+        dest: /usr/local/bin/k3s-install.sh
+        mode: "0755"
+        force: true
+
+    - name: Run install script
+      ansible.builtin.command: /usr/local/bin/k3s-install.sh {{ k3s_role }}
+      environment:
+        INSTALL_K3S_VERSION: "{{ k3s_version }}"
+      changed_when: true
+
+- name: Start k3s
+  ansible.builtin.systemd_service:
+    name: "{{ 'k3s' if k3s_role == 'server' else 'k3s-agent' }}"
+    state: started
+    enabled: true
+
+- name: Apply a pending config change before checking readiness
+  ansible.builtin.meta: flush_handlers
+
+- name: Wait for the node to be Ready
+  ansible.builtin.command: >-
+    k3s kubectl wait node/{{ ansible_facts.hostname }}
+    --for=condition=Ready --timeout=10s
+  delegate_to: "{{ k3s_first_server }}"
+  register: k3s_ready
+  until: k3s_ready.rc == 0
+  retries: 30
+  delay: 10
+  changed_when: false

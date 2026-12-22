@@ -1,0 +1,9 @@
+# Pinned; upgrades are a deliberate PR (Renovate) + `ansible-playbook site.yaml`,
+# which rolls one node at a time.
+k3s_version: v1.36.6+k3s1
+tailscale_version: 1.104.7
+
+lan_cidr: 192.168.1.0/24
+lan_iface: eno1
+cluster_cidr: 10.42.0.0/16
+service_cidr: 10.43.0.0/16

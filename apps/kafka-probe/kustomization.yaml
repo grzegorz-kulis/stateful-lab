@@ -1,0 +1,13 @@
+# Registered in clusters/homelab/ together with the Kafka cluster (Month 3).
+# Until then it is rendered and validated by CI only.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: kafka
+labels:
+  - pairs:
+      app.kubernetes.io/name: kafka-probe
+      app.kubernetes.io/part-of: stateful-lab
+    includeSelectors: true
+resources:
+  - deployment.yaml
+  - podmonitor.yaml

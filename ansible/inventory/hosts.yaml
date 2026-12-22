@@ -1,0 +1,31 @@
+# node_ip is each host's LAN address (a DHCP reservation in the router).
+# Ansible and cluster traffic use it (docs/00-plan.md, decision 1); the
+# inventory name becomes the hostname and the Tailscale MagicDNS name.
+#
+# All three machines are servers: a 3-member embedded etcd that survives one
+# node down. The first host in k3s_servers bootstraps etcd (cluster-init); the
+# others join it, one at a time. k3s_agents is for future worker-only nodes.
+# Replacing a node: docs/runbooks/replace-node.md.
+#
+# mac is the LAN NIC's address, for `make wake`; host prep checks it against
+# the NIC and prints the right value when it is missing or wrong.
+all:
+  vars:
+    ansible_user: lisek
+  children:
+    lab:
+      children:
+        k3s_servers:
+          hosts:
+            nuc:
+              node_ip: 192.168.1.100
+              mac: "94:c6:91:ac:a1:c9"
+            gmktec-g3:
+              node_ip: 192.168.1.101
+              lan_iface: enp3s0   # differs from the eno1 default
+              mac: "e0:51:d8:1e:8f:d9"
+            gmktec-g10:
+              node_ip: 192.168.1.102
+              mac: "84:47:09:8a:3b:67"
+        k3s_agents:
+          hosts: {}

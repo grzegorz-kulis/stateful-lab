@@ -1,0 +1,11 @@
+# Power on every node with a Wake-on-LAN magic packet (`make wake`). The packet
+# is a LAN broadcast: run it from a machine on the home LAN, not over Tailscale.
+# Wake all three together: etcd needs two members before the API answers.
+- name: Wake nodes
+  hosts: lab
+  gather_facts: false
+  tasks:
+    - name: Send magic packet
+      community.general.wakeonlan:
+        mac: "{{ mac }}"
+      delegate_to: localhost

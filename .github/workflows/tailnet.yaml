@@ -1,0 +1,34 @@
+name: tailnet
+
+# The tailnet policy is tested on every PR that touches it and applied on
+# merge to main. Auth is GitHub OIDC federated with a Tailscale trust
+# credential (scope policy_file), so no Tailscale secret lives in GitHub.
+# Until the repo variables exist the job is skipped (docs/runbooks/bootstrap.md, step 1).
+on:
+  pull_request:
+    paths: [tailnet/**]
+  push:
+    branches: [main]
+    paths: [tailnet/**]
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: tailnet
+  cancel-in-progress: false
+
+jobs:
+  policy:
+    if: vars.TS_POLICY_CLIENT_ID != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: tailscale/gitops-acl-action@5a4a17f5708e9bf96f4ee915a95e9f83c2eebe1a # v1.5.2
+        with:
+          tailnet: ${{ vars.TS_TAILNET }}
+          oauth-client-id: ${{ vars.TS_POLICY_CLIENT_ID }}
+          audience: ${{ vars.TS_POLICY_AUDIENCE }}
+          policy-file: tailnet/policy.hujson
+          action: ${{ github.event_name == 'push' && 'apply' || 'test' }}

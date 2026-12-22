@@ -1,0 +1,36 @@
+#cloud-config
+# Unattended Ubuntu Server install, identical for every node: copy this file
+# and the empty meta-data onto a USB stick labelled CIDATA and boot the
+# installer with it plugged in (docs/runbooks/bootstrap.md, step 2).
+# Everything host-specific (hostname, Tailscale, k3s) is done by Ansible.
+#
+# No secrets here: the SSH key comes from GitHub, the account has no password.
+autoinstall:
+  version: 1
+  # Wipes the largest disk. The installer still asks once for confirmation,
+  # because `autoinstall` is not on the kernel command line.
+  storage:
+    layout:
+      name: direct
+      match:
+        size: largest
+    swap:
+      size: 0
+  ssh:
+    install-server: true
+    allow-pw: false
+  timezone: Europe/Warsaw
+  updates: security
+  shutdown: poweroff
+  # cloud-init config for the installed system, applied on its first boot.
+  user-data:
+    # Ansible owns the hostname; without this cloud-init resets it on boot.
+    preserve_hostname: true
+    users:
+      - name: lisek
+        shell: /bin/bash
+        groups: [sudo]
+        lock_passwd: true
+        # Key-only login and no password to type: Ansible needs sudo.
+        sudo: ALL=(ALL) NOPASSWD:ALL
+        ssh_import_id: [gh:grzegorz-kulis]

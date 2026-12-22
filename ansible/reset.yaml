@@ -1,0 +1,35 @@
+# Wipes k3s from every node: etcd, all local-path volumes (Kafka, Cassandra,
+# Prometheus data), images. Hosts keep the OS, host prep and Tailscale, so
+# `ansible-playbook site.yaml` rebuilds the cluster straight after.
+#
+#   ansible-playbook reset.yaml -e reset_confirm=stateful-lab
+- name: Confirm the reset
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Require reset_confirm=stateful-lab
+      ansible.builtin.assert:
+        that: reset_confirm | default('') == 'stateful-lab'
+        fail_msg: "This deletes the cluster and all its data. Re-run with -e reset_confirm=stateful-lab"
+        quiet: true
+
+# Agents first, so no agent keeps restarting against a server that is gone.
+- name: Uninstall k3s agents
+  hosts: k3s_agents
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Run k3s-agent-uninstall.sh
+      ansible.builtin.command:
+        cmd: /usr/local/bin/k3s-agent-uninstall.sh
+        removes: /usr/local/bin/k3s-agent-uninstall.sh
+
+- name: Uninstall k3s servers
+  hosts: k3s_servers
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Run k3s-uninstall.sh
+      ansible.builtin.command:
+        cmd: /usr/local/bin/k3s-uninstall.sh
+        removes: /usr/local/bin/k3s-uninstall.sh

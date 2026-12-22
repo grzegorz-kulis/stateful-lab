@@ -1,0 +1,17 @@
+# Every CLI this repo needs, pinned. `mise install` and you match CI exactly.
+# Renovate bumps these via PRs; upgrades are deliberate.
+[tools]
+go = "1.27.4"
+kubectl = "1.36.6"          # same minor as the cluster (k3s v1.36)
+helm = "4.3.1"
+kustomize = "5.8.3"
+kubeconform = "0.8.0"
+conftest = "0.71.1"
+shellcheck = "0.11.0"
+gitleaks = "8.30.1"
+golangci-lint = "2.15.0"
+k3d = "5.9.0"
+kubeseal = "0.41.2"       # same as the sealed-secrets controller
+"pipx:ansible-core" = "2.22.0"
+"pipx:ansible-lint" = "26.11.0"
+"pipx:yamllint" = "1.38.0"

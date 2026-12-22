@@ -1,0 +1,2 @@
+# Must be an owned tag in tailnet/policy.hujson. Tagged devices never expire.
+tailscale_tags: [tag:lab-node]

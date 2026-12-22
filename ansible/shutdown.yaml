@@ -1,0 +1,16 @@
+# Power off nodes (`make shutdown`, `lab down`). Shutting down all three stops
+# the API; `make wake` brings them back. One node at a time keeps quorum.
+- name: Shut down nodes
+  hosts: lab
+  become: true
+  gather_facts: false
+  tasks:
+    # systemd refuses while a block inhibitor is held, e.g. dpkg during
+    # unattended upgrades. Wait for it rather than override it: a power-off
+    # mid-upgrade can leave a node with half-installed packages.
+    - name: Power off
+      community.general.shutdown:
+      register: shutdown_result
+      until: shutdown_result is succeeded
+      retries: 30
+      delay: 20
