@@ -24,6 +24,16 @@ prometheus:
     podMonitorSelectorNilUsesHelmValues: false
     serviceMonitorSelectorNilUsesHelmValues: false
     ruleSelectorNilUsesHelmValues: false
+    # etcd runs inside k3s, not as a pod, so it is scraped by address: see
+    # kubeEtcd below. The job name is what the etcd dashboard and alert
+    # rules select on (job=~".*etcd.*").
+    additionalScrapeConfigs:
+      - job_name: kube-etcd
+        static_configs:
+          - targets:
+              - 192.168.1.100:2381   # nuc
+              - 192.168.1.101:2381   # gmktec-g3
+              - 192.168.1.102:2381   # gmktec-g10
 
 grafana:
   admin:
@@ -53,14 +63,15 @@ kubeProxy:
   enabled: false
 
 # etcd metrics are exposed by k3s (`etcd-expose-metrics: true`, see
-# ansible/roles/k3s) on every server node. Keep this list in sync with the
+# ansible/roles/k3s) on every server node, and scraped by the kube-etcd job
+# under prometheus.prometheusSpec. Keep its targets in sync with the
 # k3s_servers inventory group: quorum drills are read from these metrics.
+# The chart's own Service + Endpoints route never worked: ArgoCD excludes
+# Endpoints by default, so Prometheus found no etcd targets. Kept enabled
+# for the etcd dashboard and alert rules only.
 kubeEtcd:
   enabled: true
-  endpoints:
-    - 192.168.1.100   # nuc
-    - 192.168.1.101   # gmktec-g3
-    - 192.168.1.102   # gmktec-g10
   service:
-    port: 2381
-    targetPort: 2381
+    enabled: false
+  serviceMonitor:
+    enabled: false
