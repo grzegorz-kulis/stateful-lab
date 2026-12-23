@@ -1,0 +1,22 @@
+# gitleaks reads this from the repo root (make secrets, CI). All default rules
+# stay on; the only exception is sealed ciphertext.
+[extend]
+useDefault = true
+
+# SealedSecret values are ciphertext that only this cluster's key decrypts
+# (docs/runbooks/bootstrap.md, step 6). Their field names (admin-password,
+# client_secret) still trip keyword rules such as generic-api-key. Allowed
+# only when both hold: the file is a sealed secret under clusters/homelab/
+# secrets/, and the value has the sealed format (starts with "Ag", hundreds
+# of base64 characters). A plain password or token there is still caught.
+#
+# Scoped to the one rule that fires: a path in a global [[allowlists]] skips
+# the whole file whatever `condition` says, which would hide plain secrets.
+[[rules]]
+id = "generic-api-key"
+
+[[rules.allowlists]]
+description = "SealedSecret ciphertext"
+condition = "AND"
+paths = ['''^clusters/homelab/secrets/[^/]+\.yaml$''']
+regexes = ['''^Ag[A-Za-z0-9+/=]{500,}$''']

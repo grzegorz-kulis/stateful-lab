@@ -12,6 +12,10 @@ rules:
   document-start: disable
   line-length:
     max: 160
+    # Each sealed value is one base64 line of hundreds of characters;
+    # splitting it would break decryption.
+    ignore: |
+      clusters/homelab/secrets/
   truthy:
     check-keys: false
   comments:
