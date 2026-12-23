@@ -31,9 +31,11 @@ grafana:
     existingSecret: grafana-admin
     userKey: admin-user
     passwordKey: admin-password
+  # At 256Mi Grafana sat at its limit while starting and never answered its
+  # health check, so the liveness probe restarted it in a loop.
   resources:
-    requests: { cpu: 50m, memory: 128Mi }
-    limits: { memory: 256Mi }
+    requests: { cpu: 50m, memory: 256Mi }
+    limits: { memory: 512Mi }
   # Dashboards are code: ConfigMaps labelled grafana_dashboard=1.
   sidecar:
     dashboards:
