@@ -58,7 +58,7 @@ Two USB sticks:
 
 Both sticks are reusable for every machine and every rebuild. On each machine:
 plug both in, boot from the installer (F10/F12/F7 boot menu), answer **yes** at
-`Continue with autoinstall?` (the only prompt; it wipes the largest disk).
+`Continue with autoinstall?` (the only prompt; it wipes the largest SSD, never a spinning disk).
 About 10 minutes later the machine powers off. Unplug the sticks, power on.
 
 The result: user `lisek`, key-only SSH with the keys from

@@ -7,12 +7,16 @@
 # No secrets here: the SSH key comes from GitHub, the account has no password.
 autoinstall:
   version: 1
-  # Wipes the largest disk. The installer still asks once for confirmation,
-  # because `autoinstall` is not on the kernel command line.
+  # Wipes the largest SSD. Never a spinning disk: etcd on the NUC's 5400 rpm
+  # HDD spent ~90% of its time waiting on I/O and fell behind the other two
+  # members. A machine with no SSD fails the install instead. The installer
+  # still asks once for confirmation, because `autoinstall` is not on the
+  # kernel command line.
   storage:
     layout:
       name: direct
       match:
+        ssd: true
         size: largest
     swap:
       size: 0
