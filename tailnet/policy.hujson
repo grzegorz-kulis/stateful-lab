@@ -1,6 +1,8 @@
 // The whole tailnet policy, applied by .github/workflows/tailnet.yaml on
 // merge to main. It REPLACES the policy in the admin console: anything not
 // here is removed (docs/runbooks/bootstrap.md, step 1).
+// Pull requests that touch this file only run its tests against the tailnet;
+// nothing is applied until the merge.
 {
 	"tagOwners": {
 		// k3s nodes; set by `tailscale up` in ansible/roles/tailscale.

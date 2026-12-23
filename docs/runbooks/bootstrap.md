@@ -31,8 +31,10 @@ Done once; a rebuild skips this step.
   (*Access controls*), merge anything you still need into
   `tailnet/policy.hujson`. From the first merge to `main`, the repo owns it.
 - **Policy deploys:** in the admin console create a *Trust credential* of type
-  OpenID Connect: issuer GitHub, subject `repo:grzegorz-kulis/stateful-lab:*`,
-  scope *Policy file* (write). Add its client ID and audience, and the tailnet
+  OpenID Connect: issuer GitHub, subject
+  `repo:grzegorz-kulis@122867318/stateful-lab@1507834346:*`, scope *Policy file*
+  (write). The repo uses GitHub's immutable subject (owner and repo IDs): check
+  the prefix with `gh api repos/grzegorz-kulis/stateful-lab/actions/oidc/customization/sub`. Add its client ID and audience, and the tailnet
   name, as GitHub repository **variables** (not secrets):
   `TS_POLICY_CLIENT_ID`, `TS_POLICY_AUDIENCE`, `TS_TAILNET`. The `tailnet`
   workflow is skipped until they exist.
