@@ -37,6 +37,13 @@ In the Tailscale admin console, delete the `X` device.
 ssh-keygen -R <X's node_ip>
 ```
 
+If X has another disk with an old install, the firmware may keep booting it:
+`ssh X` then shows the old hostname instead of `localhost`. From the old
+system, put the new entry first (`sudo efibootmgr` lists them; the new one
+points at the SSD's partition) with `sudo efibootmgr -o <new>,<old>` and
+reboot. Once `/` is on the SSD, wipe the old disk and drop its entry:
+`sudo wipefs -a /dev/<old disk>` and `sudo efibootmgr -b <old> -B`.
+
 ## 4. Rejoin
 
 ```bash
