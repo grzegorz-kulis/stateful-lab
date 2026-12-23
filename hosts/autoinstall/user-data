@@ -31,7 +31,8 @@ autoinstall:
   # cloud-init imports the SSH keys on first boot, with no keys either.
   # Check the cable and install again.
   late-commands:
-    - grep -qs 'dhcp4: true' /target/etc/netplan/*.yaml
+    # Quoted as a whole: unquoted, the ": " would make this a YAML mapping.
+    - "grep -qs 'dhcp4: true' /target/etc/netplan/*.yaml"
   # cloud-init config for the installed system, applied on its first boot.
   user-data:
     # Ansible owns the hostname; without this cloud-init resets it on boot.

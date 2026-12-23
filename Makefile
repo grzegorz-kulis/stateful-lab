@@ -40,6 +40,7 @@ policy: render
 	@for p in policy/*/; do conftest verify --no-color -p $$p; done
 	conftest test --no-color -p policy/manifests $(RENDER)/*.yaml
 	conftest test --no-color -p policy/kustomize apps/*/kustomization.yaml
+	conftest test --no-color -p policy/autoinstall --parser yaml hosts/autoinstall/user-data
 	conftest test --no-color -p policy/sources $$(git ls-files --cached --others --exclude-standard 'apps/*.yaml' 'clusters/*.yaml')
 
 lint:
