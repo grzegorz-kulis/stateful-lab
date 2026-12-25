@@ -4,7 +4,7 @@ Reference for future work (including separate Claude sessions). Written
 2026-11-07, revised 2026-11-11, rewritten 2026-11-12 when this repository
 (`stateful-lab`) replaced `nuc-test`, refocused 2026-12-03 on one end-to-end
 AI data platform, extended 2026-12-04 with data governance, retrieval quality,
-index migrations and agent safety.
+index migrations and agent safety; reordered and trimmed 2026-12-25.
 
 ## Context
 
@@ -40,7 +40,7 @@ index migrations and agent safety.
 11. **One system, not separate topics.** Every phase extends the same pipeline: Postgres CDC → Kafka → embeddings → pgvector (+ Cassandra comparison) + Iceberg → LLM gateway → MCP agent, traced end to end with OpenTelemetry. A component gets an `apps/` directory when its phase starts, not before.
 12. **No GPU purchase.** Generation goes through the Claude API via the gateway; a small local model (Ollama, CPU) only for fallback tests; rent a GPU by the hour for any vLLM/serving experiments.
 13. **Object storage:** single-node S3-compatible store for Iceberg (MinIO, Garage or SeaweedFS; check each project's maintenance and licensing status before choosing). Optionally swap to real S3 later to show the design works on managed services.
-14. **Python for the AI side, Go for infrastructure tooling** (decided 2026-12-04; target job ads ask for Python far more than Go or Rust). Python: embedder, reranker, retrieval API, evals, MCP server and agent, and any Airflow/PyFlink work. Go: `kafka-probe` and other canaries and infra tools. Python services get the same bar as Go ones: `uv` lockfile, ruff, type checks, pytest in `make ci`, pinned base images, released by tag. Add `python` and `uv` to `mise.toml` with the first Python code, not before. The reliability angle to show: model memory per worker, concurrency limits, cold starts, async vs worker processes, behaviour under failure.
+14. **Python for the AI side, Go for infrastructure tooling** (decided 2026-12-04; target job ads ask for Python far more than Go or Rust). Python: embedder, reranker, retrieval API, evals, MCP server and agent, and any Airflow work. Go: `kafka-probe` and other canaries and infra tools. Python services get the same bar as Go ones: `uv` lockfile, ruff, type checks, pytest in `make ci`, pinned base images, released by tag. Add `python` and `uv` to `mise.toml` with the first Python code, not before. The reliability angle to show: model memory per worker, concurrency limits, cold starts, async vs worker processes, behaviour under failure.
 
 ## Memory budget per machine (planned, 3 nodes)
 
@@ -54,12 +54,11 @@ index migrations and agent safety.
 | Object store, pipeline services, embeddings, gateway | ~3 GB |
 | Headroom | ~2 GB |
 
-Cassandra (K8ssandra, ~4 GB per node) runs only during the comparison phase
-and is scaled down afterwards; it uses the headroom plus whatever the measured
+Cassandra (K8ssandra, ~4 GB per node) runs only during the short comparison
+in Month 8 and is scaled down afterwards; it uses the headroom plus whatever the measured
 baseline frees up. Re-check against the real baseline measured at the end of
 Month 1. One Kafka broker and one Postgres instance per node. The CPU
-reranker and embedding models fit in the pipeline-services line (~1 GB). The
-optional Flink variant (~2–3 GB) runs only after Cassandra is scaled down.
+reranker and embedding models fit in the pipeline-services line (~1 GB).
 
 ## Repository layout
 
@@ -79,9 +78,9 @@ stateful-lab/
 
 `make ci` runs every check locally exactly as CI does (`mise install` first).
 
-## Roadmap (revised 2026-12-03)
+## Roadmap (revised 2026-12-25)
 
-At ~2 h/day, plan for about 15 months. Most time goes to three parts of the system, each with a **must-ship** write-up; everything else is a bonus:
+At ~2 h/day, plan for about 13 months, with Month 1 = December 2026. **Order: Postgres CDC → Kafka → pgvector first**, published in pieces, because Postgres and CDC are useful on any data platform; the LLM gateway and MCP agent come after it. Publish a short write-up every 6–8 weeks rather than waiting for a must-ship to be complete. Most time goes to three parts of the system, each with a **must-ship** write-up; everything else is a bonus:
 
 1. **RAG data pipeline**: freshness, deletes reaching every copy of the data, failure behaviour, retrieval evals (vector vs hybrid + reranking)
 2. **LLM gateway**: SLOs, caching, cost and latency
@@ -89,16 +88,17 @@ At ~2 h/day, plan for about 15 months. Most time goes to three parts of the syst
 
 | Window | Focus | Outcome |
 |---|---|---|
-| Months 1–2 | k3s (3 servers), ArgoCD, Sealed Secrets, monitoring. **Strimzi 0.45 spike** (see below) | Reproducible cluster, etcd quorum drill and node replacement documented |
-| Month 3 (3–5 weeks, keep it lean) | Kafka via Strimzi: start with ZooKeeper on Kafka 3.9 (Strimzi **0.45.2**, the last release with ZooKeeper), **migrate ZooKeeper → KRaft** (required before Kafka 4.x; also mirrors the day job), then move to a KRaft-only release (see path below). `kafka-probe` runs throughout | Short migration write-up with rollback points and probe evidence (bonus, not must-ship) |
-| Months 4–7 | **RAG data pipeline.** Postgres (CloudNativePG) holds the source documents → Debezium CDC via Kafka Connect → Python service chunks and embeds → **pgvector** as the main vector store, plus an **Iceberg** sink on object storage → retrieval API (Python, e.g. FastAPI). Add OpenTelemetry tracing end to end. Measure retrieval quality with a small labelled question set (recall@k), and define a **freshness SLO** (source change → searchable). **Deletes:** a row deleted in Postgres must disappear from chunks, vectors and Iceberg (GDPR-style right to erasure), with a check that proves it. **Hybrid search + reranking:** Postgres full-text (BM25-like) combined with pgvector, then a small CPU cross-encoder reranker; compare recall@k against vector-only. If time allows: redact personal data before embedding, and filter retrieval by per-document permissions (otherwise both move to the MCP phase). Drills: kill the embedder, lag Kafka, fail over Postgres, fill the disk, delete during a backlog | **Must-ship 1**: freshness/latency numbers, deletion proof, eval results (vector vs hybrid vs reranked), failure behaviour per component |
-| Month 8 (4–5 weeks) | **Second index, done like a production migration.** Same mechanism twice: (a) switch to a different embedding model with zero downtime: build a new index alongside the old one, dual-write, backfill by replaying Kafka, compare evals, switch reads, keep a rollback path; (b) **Cassandra 5 vector search (SAI) comparison** via K8ssandra as the second target. Compare operations, failure behaviour and latency with pgvector, then scale Cassandra down | Write-up: blue/green re-embedding migration, plus pgvector vs Cassandra 5 for vector workloads, from someone who has run both in production |
-| Months 9–10 | **LLM gateway** (e.g. LiteLLM) in front of the Claude API and a small local model: rate limits, fallback, provider prompt caching plus a semantic cache, cost and latency per request in Grafana, SLOs. A RAG answer endpoint goes through it. Optional: a few weekends of vLLM on a rented GPU | **Must-ship 2**: what fails in LLM calls and how the gateway contains it, with numbers |
-| Months 11–12 | **MCP agent ops.** MCP server(s) exposing platform state (Kafka consumer lag, Postgres replication, pipeline freshness, Prometheus queries); a triage agent used during drills. Real authentication and authorization: short-lived credentials, per-tool permissions, workload identity / mTLS, audit log; read-only by default, human approval for any action. **Prompt injection:** plant malicious instructions in a corpus document and in a tool output, and show what the guardrails contain (reference: OWASP Top 10 for LLM applications). **Agent state:** conversation history and checkpoints in Postgres; kill the agent mid-task and show it resumes or fails safely. Evaluate the agent on recorded drills. Revisit A2A only if it is still relevant by then | **Must-ship 3**: guardrails, identity model, injection test results, crash behaviour, agent eval results |
-| Months 13–15 | Optionally swap one piece to a managed service (S3 instead of the local object store, or a managed Kafka free tier). Optional **Apache Flink** variant of the chunk-and-embed step (PyFlink or Flink SQL), compared with the Python service (run it temporarily in the memory Cassandra freed). Polish write-ups; submit one conference talk built from them (Current/Kafka Summit, KubeCon Data on Kubernetes Day); small upstream contributions (Strimzi, CloudNativePG, Debezium); link the repo from CV and LinkedIn | Portfolio, talk, portfolio-backed applications |
-| Optional, any time | CKA (only if cheap; helps with HR filters); one weekend of LoRA fine-tuning on a rented GPU to understand when it is worth it | Credential, understanding |
+| Months 1–2 (Dec–Jan) | k3s (3 servers), ArgoCD, Sealed Secrets, monitoring. **Strimzi 0.45 spike** (see below) | Reproducible cluster, etcd quorum drill and node replacement documented. **First short write-up, by end of March 2027 at the latest**: foundation drill, including etcd fsync latency on shared disks |
+| Month 3 (Feb; 3–5 weeks, keep it lean) | Kafka via Strimzi: start with ZooKeeper on Kafka 3.9 (Strimzi **0.45.2**, the last release with ZooKeeper), **migrate ZooKeeper → KRaft** (required before Kafka 4.x; also mirrors the day job), then move to a KRaft-only release (see path below). `kafka-probe` runs throughout | Short migration write-up with rollback points and probe evidence (bonus, not must-ship) |
+| Months 4–5 (Mar–Apr) | **RAG data pipeline, part 1: CDC → pgvector.** Postgres (CloudNativePG) holds the source documents → Debezium CDC via Kafka Connect → Python service chunks and embeds → **pgvector** as the main vector store → retrieval API (Python, e.g. FastAPI). OpenTelemetry tracing end to end. Define a **freshness SLO** (source change → searchable). **Deletes:** a row deleted in Postgres must disappear from chunks and vectors (GDPR-style right to erasure), with a check that proves it. Drills: kill the embedder, lag Kafka, fail over Postgres, fill the disk, delete during a backlog | Write-up: CDC to pgvector with freshness/latency numbers, deletion proof and failure behaviour per component |
+| Months 6–7 (May–Jun) | **RAG data pipeline, part 2: retrieval quality and lakehouse.** Measure retrieval with a small labelled question set (recall@k). **Hybrid search + reranking:** Postgres full-text (BM25-like) combined with pgvector, then a small CPU cross-encoder reranker; compare against vector-only. Then an **Iceberg** sink on object storage, with deletes reaching it too. If time allows: redact personal data before embedding, and filter retrieval by per-document permissions (otherwise both move to the MCP phase) | **Must-ship 1, by end of June 2027**: part 1 plus eval results (vector vs hybrid vs reranked) and deletes reaching Iceberg. If time runs short, Iceberg slips, not the write-up |
+| Month 8 (Jul) | **Second index, done like a production migration.** Switch to a different embedding model with zero downtime: build a new index alongside the old one, dual-write, backfill by replaying Kafka, compare evals, switch reads, keep a rollback path. **Cassandra 5 vector search (SAI)** via K8ssandra gets about a week as a comparison (operations, failure behaviour, latency), then is scaled down; first thing to cut | Write-up: blue/green re-embedding migration on pgvector, with the Cassandra 5 comparison as one section |
+| Months 9–10 (Aug–Sep) | **LLM gateway** (e.g. LiteLLM) in front of the Claude API and a small local model: rate limits, fallback, provider prompt caching plus a semantic cache, cost and latency per request in Grafana, SLOs. A RAG answer endpoint goes through it. Optional: a few weekends of vLLM on a rented GPU | **Must-ship 2**: what fails in LLM calls and how the gateway contains it, with numbers |
+| Months 11–12 (Oct–Nov) | **MCP agent ops.** MCP server(s) exposing platform state (Kafka consumer lag, Postgres replication, pipeline freshness, Prometheus queries); a triage agent used during drills. Real authentication and authorization: short-lived credentials, per-tool permissions, workload identity / mTLS, audit log; read-only by default, human approval for any action. **Prompt injection:** plant malicious instructions in a corpus document and in a tool output, and show what the guardrails contain (reference: OWASP Top 10 for LLM applications). **Agent state:** conversation history and checkpoints in Postgres; kill the agent mid-task and show it resumes or fails safely. Evaluate the agent on recorded drills | **Must-ship 3**: guardrails, identity model, injection test results, crash behaviour, agent eval results |
+| Month 13 (Dec) | Polish write-ups; link the repo from CV and LinkedIn. Optional: swap one piece to a managed service (S3 instead of the local object store, or a managed Kafka free tier); one conference talk built from the write-ups (Current/Kafka Summit, KubeCon Data on Kubernetes Day); small upstream contributions (Strimzi, CloudNativePG, Debezium) | Finished portfolio; anything else is a bonus |
+| Optional, any time | CKA (only if cheap; helps with HR filters) | Credential |
 
-**Not doing for now:** GPU clusters, fine-tuning as a focus, A2A, deeper Cassandra internals, feature stores, dedicated vector databases (Qdrant, Milvus, Weaviate: know what they are for, don't run them).
+**Not doing for now:** Apache Flink, fine-tuning, A2A, GPU clusters, deeper Cassandra internals, feature stores, dedicated vector databases (Qdrant, Milvus, Weaviate: know what they are for, don't run them).
 
 If a phase slips, cut its scope rather than the next must-ship.
 
@@ -120,7 +120,7 @@ Each phase proves a skill that target roles (AI Platform, ML/AI Infrastructure, 
 | Second index | Zero-downtime re-embedding, vector store trade-offs | Any vector store, managed or not |
 | LLM gateway | LLMOps: SLOs, caching, cost/latency, fallback | Any team calling model APIs |
 | MCP agent | Agents, MCP, agent identity/authorization, prompt-injection defence, durable agent state | AI platform and security teams |
-| Managed swap, Flink, talk | Design across self-hosted and managed; mainstream stream processing; visibility | Data-infra vendors, AI-first companies |
+| Managed swap, talk (optional) | Design across self-hosted and managed; visibility | Data-infra vendors, AI-first companies |
 | Side tasks | ML literacy, EU AI Act awareness | Interviews, EU fintech |
 | All AI-side services | Production Python (packaging, typing, tests, running model services reliably) next to Go for infra | The language most AI/data job ads ask for |
 
@@ -245,3 +245,4 @@ First drill (write-up `docs/01-foundation.md`), watching Grafana and
 - 2026-12-21: `make hosts` applied: three k3s servers (v1.36.6+k3s1) Ready on their LAN IPs, all on the tailnet. Wake-on-LAN enabled on all three (each woken once by magic packet); `bin/lab up|down` wakes and shuts down the lab.
 - 2026-12-23: `nuc` reinstalled on its NVMe SSD: the first install had picked its 1 TB 5400 rpm HDD (largest disk), where etcd waited on I/O ~88% of the time and its API server timed out. Now 0.6% I/O pressure, etcd ready on all three servers. Autoinstall picks the largest SSD and fails without a DHCP lease; ArgoCD syncs from the public GitHub repo.
 - 2026-12-23: bootstrap complete (runbook steps 1–7): ArgoCD syncs every app from GitHub, all Synced/Healthy; platform secrets sealed and the sealing key backed up offline; ArgoCD and Grafana reachable only over the tailnet. etcd scraped on all three servers, WAL fsync p99 4.0 / 7.9 / 6.4 ms (nuc / gmktec-g3 / gmktec-g10). Full `lab down` / `lab up` cycle: all three woke, API back ~20 s after boot, every app Healthy again.
+- 2026-12-25: roadmap reordered and trimmed to ~13 months. The RAG pipeline is split so CDC → pgvector ships first and hybrid search and Iceberg follow; a short write-up every 6–8 weeks; the Cassandra 5 comparison shrinks to one section of the re-embedding write-up; Flink, fine-tuning and A2A dropped; the conference talk is optional.
