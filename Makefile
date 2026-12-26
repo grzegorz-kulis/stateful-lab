@@ -45,7 +45,7 @@ policy: render
 
 lint:
 	yamllint --strict .
-	shellcheck bootstrap/*.sh bin/lab
+	shellcheck bootstrap/*.sh bin/lab .claude/skills/*/*.sh
 	cd ansible && ansible-galaxy collection install -r requirements.yaml >/dev/null && ansible-playbook --syntax-check site.yaml kubeconfig.yaml reset.yaml wake.yaml shutdown.yaml >/dev/null && ansible-lint
 	cd $(PROBE) && golangci-lint run --build-tags integration ./...
 	conftest fmt --check policy
