@@ -217,7 +217,7 @@ First drill (write-up `docs/01-foundation.md`), watching Grafana and
 - [ ] One documented failure drill
 - [ ] Memory baseline per node recorded (input for sizing Kafka, Postgres and later Cassandra)
 - [ ] `actionlint` and `zizmor` (GitHub Actions security) added to `make lint`
-- [ ] `run-drill` and `write-up` Claude skills written (before the drill)
+- [x] `run-drill` and `write-up` Claude skills written (before the drill)
 
 ## Lessons from nuc-test (kept for the write-ups)
 
