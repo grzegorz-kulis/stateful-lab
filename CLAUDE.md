@@ -12,7 +12,7 @@ A 3-node k3s homelab built as one end-to-end AI data platform and a public portf
 - `apps/<name>/`: one Kustomize directory per app
 - `services/<name>/`: our own code (Go for infra tooling, Python for AI-side services), released by git tag
 - `policy/`: conftest rules and their tests; `docs/`: plan, runbooks, write-ups
-- `.claude/skills/`: project skills; `verify` checks a change and the running cluster
+- `.claude/skills/`: project skills; `verify` checks a change and the running cluster, `run-drill` prepares and measures a failure drill
 - `.render/`, `apps/*/charts/`: generated and git-ignored; search with `git grep` to skip them
 
 ## Rules
@@ -26,6 +26,13 @@ A 3-node k3s homelab built as one end-to-end AI data platform and a public portf
 - GitHub Actions: pin every action to a full commit SHA with a version comment; keep `permissions` minimal.
 - A component gets an `apps/` directory when its phase starts, not before. Keep each component's memory against the budget table in the plan.
 - When a policy check fails, fix the change, not the policy, unless we agree the policy is wrong.
+
+## Power
+
+The machines are often powered off on purpose. If all three are unreachable (`kubectl` times out, Tailscale shows them offline), assume they are off, not broken: say so and offer `bin/lab up` instead of debugging. If only some are unreachable, look into it.
+
+- `bin/lab up [nuc|g3|g10]` wakes all three nodes, or one, with Wake-on-LAN. The magic packet is a LAN broadcast, so it works only from the home LAN, not over Tailscale.
+- `bin/lab down [nuc|g3|g10]` shuts them down over SSH. Without a host it asks for confirmation on the terminal, so the user runs it.
 
 ## Safety
 
