@@ -12,7 +12,7 @@ A 3-node k3s homelab built as one end-to-end AI data platform and a public portf
 - `apps/<name>/`: one Kustomize directory per app
 - `services/<name>/`: our own code (Go for infra tooling, Python for AI-side services), released by git tag
 - `policy/`: conftest rules and their tests; `docs/`: plan, runbooks, write-ups
-- `.claude/skills/`: project skills; `verify` checks a change and the running cluster
+- `.claude/skills/`: project skills; `verify` checks a change and the running cluster, `run-drill` prepares and measures a failure drill
 - `.render/`, `apps/*/charts/`: generated and git-ignored; search with `git grep` to skip them
 
 ## Rules
